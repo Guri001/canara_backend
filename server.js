@@ -1,0 +1,73 @@
+const express = require('express');
+const cors = require('cors');
+const multer = require('multer');
+const pdfParse = require('pdf-parse');
+const { parseCanaraStatement } = require('./parser');
+
+const app = express();
+const port = 3001;
+
+app.use(cors());
+app.use(express.json());
+
+// Set up Multer for handling multipart/form-data
+const storage = multer.memoryStorage();
+const upload = multer({ storage: storage });
+
+app.post('/api/upload', upload.array('statements', 50), async (req, res) => {
+    try {
+        if (!req.files || req.files.length === 0) {
+            return res.status(400).json({ error: 'No files uploaded' });
+        }
+
+        let allTransactions = [];
+
+        // Parse each PDF
+        for (const file of req.files) {
+            // Validate PDF type
+            if (file.mimetype !== 'application/pdf') {
+                continue; // Skip invalid files, or throw error
+            }
+
+            const pdfData = await pdfParse(file.buffer);
+            const text = pdfData.text;
+
+            // Parse text into structured transaction data
+            const transactions = parseCanaraStatement(text);
+            allTransactions = allTransactions.concat(transactions);
+        }
+
+        // Separate out balances and standard transactions
+        const balances = allTransactions.filter(t => t.type === 'balance');
+        const standardTxns = allTransactions.filter(t => t.type !== 'balance');
+
+        // Sort standard transactions chronologically
+        standardTxns.sort((a, b) => {
+            const dateA = new Date(a.date).getTime();
+            const dateB = new Date(b.date).getTime();
+            return dateA - dateB;
+        });
+
+        // Determine Opening Balance
+        // We'll assume the lowest balance is the system start balance, or grab the one from the oldest chunk
+        // To be safe, if we sort transactions, we don't have a reliable mapping of balances to files without dates.
+        // We'll keep just the single earliest opening balance (first file parsed or lowest file depending on names, 
+        // to keep it simple, we push the balance from the first provided file then sort the rest).
+        
+        let finalTransactions = [];
+        if (balances.length > 0) {
+           finalTransactions.push(balances[0]); // Keep one Opening Balance entry
+        }
+        finalTransactions = finalTransactions.concat(standardTxns);
+
+        res.json({ success: true, data: finalTransactions });
+
+    } catch (error) {
+        console.error('Error parsing PDF:', error);
+        res.status(500).json({ error: 'Failed to process statement(s)', details: error.message });
+    }
+});
+
+app.listen(port, () => {
+    console.log(`Backend running on http://localhost:${port}`);
+});
