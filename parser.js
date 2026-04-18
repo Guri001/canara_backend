@@ -6,6 +6,7 @@
 function parseCanaraStatement(rawText) {
     const lines = rawText.split('\n').map(line => line.trim()).filter(line => line.length > 0);
     const transactions = [];
+    const accountDetails = { name: '', accountNo: '', branch: '', ifsc: '' };
 
     // Helper functions
     const isDateLine = (line) => /^\d{2}-\d{2}-\d{4}/.test(line); // Matches like "03-11-2025"
@@ -22,6 +23,21 @@ function parseCanaraStatement(rawText) {
 
     for (let i = 0; i < lines.length; i++) {
         let line = lines[i];
+
+        // 0. Account Details Extraction
+        if (!accountDetails.name && /^(Name|Customer Name)/i.test(line)) {
+            accountDetails.name = line.replace(/^(Name|Customer Name)\s*[:\-]?\s*/i, '').trim();
+        }
+        if (!accountDetails.accountNo && /(?:Statement for A\/c|A\/c No|Account No|Account Number)\s*[:\-]?\s*(\S+)/i.test(line)) {
+            const match = line.match(/(?:Statement for A\/c|A\/c No|Account No|Account Number)\s*[:\-]?\s*(\S+)/i);
+            if (match && match[1]) accountDetails.accountNo = match[1].trim();
+        }
+        if (!accountDetails.branch && /^Branch Name/i.test(line)) {
+            accountDetails.branch = line.replace(/^Branch Name\s*[:\-]?\s*/i, '').split('  ')[0].trim();
+        }
+        if (!accountDetails.ifsc && /^IFSC Code/i.test(line)) {
+            accountDetails.ifsc = line.replace(/^IFSC Code\s*[:\-]?\s*/i, '').trim();
+        }
 
         // 1. Handle Opening Balance
         if (!openingBalanceProcessed && line.toLowerCase().includes('opening balance')) {
@@ -140,7 +156,7 @@ function parseCanaraStatement(rawText) {
          finalizeTransaction(currentTransaction, transactions);
     }
 
-    return transactions;
+    return { accountDetails, transactions };
 }
 
 function finalizeTransaction(t, parsedList) {

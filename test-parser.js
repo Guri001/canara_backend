@@ -1,21 +1,24 @@
 const { parseCanaraStatement } = require('./parser');
-
-const mockText = `
-Opening Balance           1,50,752.03
-
-03-11-2025 UPI/CR/530784768830/SANDEEP
-/SBIN/**39489@PTSBI/NA//PTM
-D8D3F21EB4454344AF1FC1785
-928CF2D/03/11/2025 07:06:05
-Chq: 530784768830        152.00        1,50,904.03
-
-03-11-2025 UPI/DR/693257515537/R K
-SERVI/YESB/**69D04@PAYTM/
-NA//PTMDA14EFD5F1047D18
-D3D874157333D3F/03/11/2025
-07:19:22
-Chq: 693257515537        59.00         1,50,845.03
-`;
+const mockText = `Statement for A/c XXXXXXXXXX4096 between 01-Nov-2025 and 31-Mar-2026
+Customer IdXXXXXX83
+NameBALVINDER SINGH
+Phone+919811956805
+AddressF-  109  KATWARIA  SARAI  PH
+NO 9811956805 NEW DELHI DELHI IN 110016
+Branch Code19077
+Branch NameDELHI DTC DEPOT SAROJINI
+NAGAR
+Product Code101
+Product NameCANARA SB GENERAL
+IFSC CodeCNRB0019077
+AddressDTC  DEPOT  BUILDING,
+DateParticularsDepositsWithdrawalsBalance
+Opening Balance1,50,752.03
+03-11-2025
+UPI/CR/530784768830/SANDEE
+P
+Chq: 530784768830
+152.001,50,904.03`;
 
 const res = parseCanaraStatement(mockText);
-console.log(JSON.stringify(res, null, 2));
+console.log(JSON.stringify(res.accountDetails, null, 2));

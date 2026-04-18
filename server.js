@@ -21,6 +21,7 @@ app.post('/api/upload', upload.array('statements', 50), async (req, res) => {
         }
 
         let allTransactions = [];
+        let mergedAccountDetails = null;
 
         // Parse each PDF
         for (const file of req.files) {
@@ -31,10 +32,17 @@ app.post('/api/upload', upload.array('statements', 50), async (req, res) => {
 
             const pdfData = await pdfParse(file.buffer);
             const text = pdfData.text;
+            console.log("----- EXTRACTED PDF TEXT (FIRST 1000 CHARS) -----");
+            console.log(text.substring(0, 1000));
+            console.log("-----------------------------------------");
 
             // Parse text into structured transaction data
-            const transactions = parseCanaraStatement(text);
-            allTransactions = allTransactions.concat(transactions);
+            const parsed = parseCanaraStatement(text);
+            allTransactions = allTransactions.concat(parsed.transactions);
+
+            if (!mergedAccountDetails && parsed.accountDetails && Object.values(parsed.accountDetails).some(v => v !== '')) {
+                mergedAccountDetails = parsed.accountDetails;
+            }
         }
 
         // Separate out balances and standard transactions
@@ -60,7 +68,7 @@ app.post('/api/upload', upload.array('statements', 50), async (req, res) => {
         }
         finalTransactions = finalTransactions.concat(standardTxns);
 
-        res.json({ success: true, data: finalTransactions });
+        res.json({ success: true, accountDetails: mergedAccountDetails, data: finalTransactions });
 
     } catch (error) {
         console.error('Error parsing PDF:', error);
