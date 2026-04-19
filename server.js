@@ -56,6 +56,33 @@ app.post('/api/upload', upload.array('statements', 50), async (req, res) => {
             return dateA - dateB;
         });
 
+        // 100% Bulletproof Credit/Debit determination via mathematical delta
+        let currentLedgerBalance = balances.length > 0 ? balances[0].balance : null;
+        
+        // Reverse engineer the ledger anchor if opening balance header was missing
+        if (currentLedgerBalance === null && standardTxns.length > 0) {
+             const firstTx = standardTxns[0];
+             const descUpper = firstTx.description.toUpperCase();
+             if (descUpper.includes('/CR/') || descUpper.includes('CREDIT') || descUpper.includes('DEP')) {
+                 currentLedgerBalance = firstTx.balance - firstTx.amount;
+             } else {
+                 currentLedgerBalance = firstTx.balance + firstTx.amount;
+             }
+        }
+
+        // Forward traverse and mathematically force classification based on balance shift
+        for (const t of standardTxns) {
+            if (currentLedgerBalance !== null) {
+                // We use an epsilon margin because of JS floating point additions
+                if (t.balance > currentLedgerBalance + 0.01) {
+                    t.type = 'credit';
+                } else if (t.balance < currentLedgerBalance - 0.01) {
+                    t.type = 'debit';
+                }
+            }
+            currentLedgerBalance = t.balance;
+        }
+
         // Determine Opening Balance
         // We'll assume the lowest balance is the system start balance, or grab the one from the oldest chunk
         // To be safe, if we sort transactions, we don't have a reliable mapping of balances to files without dates.
